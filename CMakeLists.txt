@@ -27,7 +27,7 @@ FetchContent_MakeAvailable(juce)
 
 file(GLOB_RECURSE CORE_SOURCES CONFIGURE_DEPENDS Source/Core/*.cpp)
 file(GLOB_RECURSE APP_SOURCES CONFIGURE_DEPENDS Source/Plugin/*.cpp Source/Ui/*.cpp)
-file(GLOB ASSET_FILES CONFIGURE_DEPENDS Assets/Png/*.png Assets/Svg/*.svg)
+file(GLOB ASSET_FILES CONFIGURE_DEPENDS Assets/Png/*.png Assets/Svg/*.svg LICENSE NOTICE)
 
 add_library(ASLCore STATIC ${CORE_SOURCES})
 target_include_directories(ASLCore PUBLIC Source)

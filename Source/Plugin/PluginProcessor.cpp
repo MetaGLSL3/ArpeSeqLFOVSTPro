@@ -3,6 +3,8 @@
 #include "Plugin/StateSerializer.h"
 #include "Ui/PluginEditor.h"
 
+#include <cmath>
+
 namespace ASL
 {
 namespace
@@ -10,6 +12,8 @@ namespace
 constexpr int tableRefreshHz = 30;
 constexpr double secondsPerMinute = 60.0;
 constexpr double millisecondsPerSecond = 1000.0;
+constexpr const char* scaleAttribute = "scale";
+constexpr int scaleDecimals = 3;
 }
 
 PluginProcessor::PluginProcessor()
@@ -90,6 +94,17 @@ PresetManager& PluginProcessor::presets() noexcept
 EngineSnapshot PluginProcessor::snapshot() noexcept
 {
     return bridge.latest();
+}
+
+double PluginProcessor::editorScale() const noexcept
+{
+    return storedEditorScale.load();
+}
+
+void PluginProcessor::setEditorScale(double scale) noexcept
+{
+    if (std::isfinite(scale))
+        storedEditorScale.store(juce::jlimit(PluginEditor::minimumScale, PluginEditor::maximumScale, scale));
 }
 
 void PluginProcessor::timerCallback()
@@ -205,14 +220,21 @@ void PluginProcessor::changeProgramName(int, const juce::String&)
 
 void PluginProcessor::getStateInformation(juce::MemoryBlock& destination)
 {
-    copyXmlToBinary(*StateSerializer::toXml(*this), destination);
+    const auto xml = StateSerializer::toXml(*this);
+    xml->setAttribute(scaleAttribute, juce::String(editorScale(), scaleDecimals));
+    copyXmlToBinary(*xml, destination);
 }
 
 void PluginProcessor::setStateInformation(const void* data, int size)
 {
     if (const auto xml = getXmlFromBinary(data, size))
+    {
         if (StateSerializer::apply(*this, *xml))
+        {
+            setEditorScale(xml->getDoubleAttribute(scaleAttribute, 1.0));
             refreshTables();
+        }
+    }
 }
 }
 

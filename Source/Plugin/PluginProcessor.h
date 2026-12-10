@@ -7,6 +7,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include <atomic>
 #include <memory>
 
 namespace ASL
@@ -30,6 +31,8 @@ public:
     juce::AudioProcessorValueTreeState& parameters() noexcept;
     PresetManager& presets() noexcept;
     EngineSnapshot snapshot() noexcept;
+    double editorScale() const noexcept;
+    void setEditorScale(double scale) noexcept;
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override;
@@ -63,6 +66,7 @@ private:
     int builtSeed = -1;
     double internalPpq = 0.0;
     double currentSampleRate = 0.0;
+    std::atomic<double> storedEditorScale{1.0};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PluginProcessor)
 };
