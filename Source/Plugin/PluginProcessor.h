@@ -3,6 +3,7 @@
 #include "Core/ModulationEngine.h"
 #include "Plugin/Parameters.h"
 #include "Plugin/PresetManager.h"
+#include "Plugin/SnapshotBridge.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -28,6 +29,7 @@ public:
 
     juce::AudioProcessorValueTreeState& parameters() noexcept;
     PresetManager& presets() noexcept;
+    EngineSnapshot snapshot() noexcept;
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override;
@@ -56,9 +58,11 @@ private:
     ParameterReader reader;
     PresetManager presetManager;
     std::unique_ptr<ModulationEngine> engine;
+    SnapshotBridge bridge;
     juce::CriticalSection tableLock;
     int builtSeed = -1;
     double internalPpq = 0.0;
+    double currentSampleRate = 0.0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PluginProcessor)
 };

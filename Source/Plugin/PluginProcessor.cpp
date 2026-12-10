@@ -31,6 +31,7 @@ PluginProcessor::~PluginProcessor()
 
 void PluginProcessor::prepareToPlay(double sampleRate, int)
 {
+    currentSampleRate = sampleRate;
     engine->prepare(sampleRate);
     internalPpq = 0.0;
     refreshTables();
@@ -86,6 +87,11 @@ PresetManager& PluginProcessor::presets() noexcept
     return presetManager;
 }
 
+EngineSnapshot PluginProcessor::snapshot() noexcept
+{
+    return bridge.latest();
+}
+
 void PluginProcessor::timerCallback()
 {
     refreshTables();
@@ -117,6 +123,7 @@ void PluginProcessor::render(juce::AudioBuffer<float>& buffer, bool forceBypass)
     engine->process(buffer.getArrayOfWritePointers(), static_cast<std::size_t>(getTotalNumInputChannels()),
                     static_cast<std::size_t>(getTotalNumOutputChannels()), static_cast<std::size_t>(samples),
                     nextTransport(samples), settings);
+    bridge.publish(engine->snapshot());
 }
 
 Transport PluginProcessor::nextTransport(int samples)
@@ -137,8 +144,8 @@ Transport PluginProcessor::nextTransport(int samples)
 
     const Transport transport{internalPpq, bpm};
 
-    if (getSampleRate() > 0.0)
-        internalPpq += samples * bpm / (secondsPerMinute * getSampleRate());
+    if (currentSampleRate > 0.0)
+        internalPpq += samples * bpm / (secondsPerMinute * currentSampleRate);
 
     return transport;
 }
