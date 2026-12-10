@@ -1,22 +1,51 @@
 #include "Plugin/PluginProcessor.h"
 
+#include "Plugin/StateSerializer.h"
 #include "Ui/PluginEditor.h"
 
 namespace ASL
 {
+namespace
+{
+constexpr int tableRefreshHz = 30;
+constexpr double secondsPerMinute = 60.0;
+constexpr double millisecondsPerSecond = 1000.0;
+}
+
 PluginProcessor::PluginProcessor()
     : juce::AudioProcessor(BusesProperties()
                                .withInput("Input", juce::AudioChannelSet::stereo(), true)
-                               .withOutput("Output", juce::AudioChannelSet::stereo(), true))
+                               .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+      state(*this, nullptr, "Parameters", createParameterLayout()),
+      reader(state),
+      presetManager(*this, PresetManager::defaultDirectory()),
+      engine(std::make_unique<ModulationEngine>())
 {
+    setLatencySamples(FractionalDelay::latencySamples);
 }
 
-void PluginProcessor::prepareToPlay(double, int)
+PluginProcessor::~PluginProcessor()
 {
+    stopTimer();
+}
+
+void PluginProcessor::prepareToPlay(double sampleRate, int)
+{
+    engine->prepare(sampleRate);
+    internalPpq = 0.0;
+    refreshTables();
+    startTimerHz(tableRefreshHz);
 }
 
 void PluginProcessor::releaseResources()
 {
+    stopTimer();
+    engine->reset();
+}
+
+void PluginProcessor::reset()
+{
+    engine->reset();
 }
 
 bool PluginProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
@@ -34,16 +63,84 @@ bool PluginProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
 
 void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
-    const juce::ScopedNoDenormals noDenormals;
-    const auto inputChannels = getTotalNumInputChannels();
+    render(buffer, false);
+}
 
-    for (auto channel = inputChannels; channel < getTotalNumOutputChannels(); ++channel)
+void PluginProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+{
+    render(buffer, true);
+}
+
+juce::AudioProcessorParameter* PluginProcessor::getBypassParameter() const
+{
+    return state.getParameter(ParameterId::bypass);
+}
+
+juce::AudioProcessorValueTreeState& PluginProcessor::parameters() noexcept
+{
+    return state;
+}
+
+PresetManager& PluginProcessor::presets() noexcept
+{
+    return presetManager;
+}
+
+void PluginProcessor::timerCallback()
+{
+    refreshTables();
+}
+
+void PluginProcessor::refreshTables()
+{
+    const juce::ScopedLock lock(tableLock);
+    const auto seed = reader.seed();
+
+    if (seed != builtSeed)
     {
-        if (inputChannels > 0)
-            buffer.copyFrom(channel, 0, buffer, 0, 0, buffer.getNumSamples());
-        else
-            buffer.clear(channel, 0, buffer.getNumSamples());
+        engine->rebuildTables(seed);
+        builtSeed = seed;
     }
+}
+
+void PluginProcessor::render(juce::AudioBuffer<float>& buffer, bool forceBypass)
+{
+    const juce::ScopedNoDenormals noDenormals;
+
+    if (isNonRealtime())
+        refreshTables();
+
+    auto settings = reader.read();
+    settings.bypass = settings.bypass || forceBypass;
+    const auto samples = buffer.getNumSamples();
+
+    engine->process(buffer.getArrayOfWritePointers(), static_cast<std::size_t>(getTotalNumInputChannels()),
+                    static_cast<std::size_t>(getTotalNumOutputChannels()), static_cast<std::size_t>(samples),
+                    nextTransport(samples), settings);
+}
+
+Transport PluginProcessor::nextTransport(int samples)
+{
+    auto bpm = reader.tempo();
+
+    if (auto* hostPlayHead = getPlayHead())
+    {
+        if (const auto position = hostPlayHead->getPosition())
+        {
+            if (const auto hostBpm = position->getBpm(); hostBpm && *hostBpm > 0.0)
+                bpm = *hostBpm;
+
+            if (const auto ppq = position->getPpqPosition(); ppq && position->getIsPlaying())
+                internalPpq = *ppq;
+        }
+    }
+
+    const Transport transport{internalPpq, bpm};
+
+    if (getSampleRate() > 0.0)
+        internalPpq += samples * bpm / (secondsPerMinute * getSampleRate());
+
+    return transport;
 }
 
 juce::AudioProcessorEditor* PluginProcessor::createEditor()
@@ -73,7 +170,7 @@ bool PluginProcessor::producesMidi() const
 
 double PluginProcessor::getTailLengthSeconds() const
 {
-    return 0.0;
+    return FractionalDelay::maximumDelayMs / millisecondsPerSecond;
 }
 
 int PluginProcessor::getNumPrograms()
@@ -99,12 +196,16 @@ void PluginProcessor::changeProgramName(int, const juce::String&)
 {
 }
 
-void PluginProcessor::getStateInformation(juce::MemoryBlock&)
+void PluginProcessor::getStateInformation(juce::MemoryBlock& destination)
 {
+    copyXmlToBinary(*StateSerializer::toXml(*this), destination);
 }
 
-void PluginProcessor::setStateInformation(const void*, int)
+void PluginProcessor::setStateInformation(const void* data, int size)
 {
+    if (const auto xml = getXmlFromBinary(data, size))
+        if (StateSerializer::apply(*this, *xml))
+            refreshTables();
 }
 }
 

@@ -2,7 +2,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-TEST_CASE("Stereo audio passes through unchanged", "[processor]")
+#include <cmath>
+
+TEST_CASE("Default processor reports one sample of latency and stays finite", "[processor]")
 {
     const juce::ScopedJuceInitialiser_GUI juceRuntime;
     ASL::PluginProcessor processor;
@@ -16,10 +18,13 @@ TEST_CASE("Stereo audio passes through unchanged", "[processor]")
         for (int sample = 0; sample < blockSize; ++sample)
             buffer.setSample(channel, sample, static_cast<float>(sample + channel) / blockSize);
 
-    const juce::AudioBuffer<float> expected(buffer);
     processor.processBlock(buffer, midi);
 
+    REQUIRE(processor.getLatencySamples() == 1);
+    REQUIRE(processor.getTailLengthSeconds() == 0.035);
+    REQUIRE(processor.getProgramName(0) == "Default");
+    REQUIRE(buffer.getSample(0, 0) == 0.0f);
+
     for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
-        for (int sample = 0; sample < blockSize; ++sample)
-            REQUIRE(buffer.getSample(channel, sample) == expected.getSample(channel, sample));
+        REQUIRE(std::isfinite(buffer.getMagnitude(channel, 0, blockSize)));
 }

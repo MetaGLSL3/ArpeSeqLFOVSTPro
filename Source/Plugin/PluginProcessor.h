@@ -1,19 +1,33 @@
 #pragma once
 
+#include "Core/ModulationEngine.h"
+#include "Plugin/Parameters.h"
+#include "Plugin/PresetManager.h"
+
 #include <juce_audio_processors/juce_audio_processors.h>
+
+#include <memory>
 
 namespace ASL
 {
-class PluginProcessor final : public juce::AudioProcessor
+class PluginProcessor final : public juce::AudioProcessor, private juce::Timer
 {
 public:
     PluginProcessor();
+    ~PluginProcessor() override;
 
     void prepareToPlay(double sampleRate, int maximumBlockSize) override;
     void releaseResources() override;
+    void reset() override;
     bool isBusesLayoutSupported(const BusesLayout& layouts) const override;
     void processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override;
+    void processBlockBypassed(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override;
+    juce::AudioProcessorParameter* getBypassParameter() const override;
     using juce::AudioProcessor::processBlock;
+    using juce::AudioProcessor::processBlockBypassed;
+
+    juce::AudioProcessorValueTreeState& parameters() noexcept;
+    PresetManager& presets() noexcept;
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override;
@@ -33,6 +47,19 @@ public:
     void setStateInformation(const void* data, int size) override;
 
 private:
+    void timerCallback() override;
+    void refreshTables();
+    void render(juce::AudioBuffer<float>& buffer, bool forceBypass);
+    Transport nextTransport(int samples);
+
+    juce::AudioProcessorValueTreeState state;
+    ParameterReader reader;
+    PresetManager presetManager;
+    std::unique_ptr<ModulationEngine> engine;
+    juce::CriticalSection tableLock;
+    int builtSeed = -1;
+    double internalPpq = 0.0;
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PluginProcessor)
 };
 }
