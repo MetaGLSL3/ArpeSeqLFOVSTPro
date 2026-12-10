@@ -7,6 +7,8 @@ AppCopyright=Copyright (c) 2026 Patrick JAILLET - MetaGLSL
 DefaultDirName={autopf}\MetaGLSL\ArpeSeqLFOVST Pro
 DisableProgramGroupPage=yes
 LicenseFile=..\LICENSE
+SetupIconFile=Art\icon.ico
+UninstallDisplayIcon={app}\icon.ico
 OutputDir=..\dist
 OutputBaseFilename=ArpeSeqLFOVSTPro-1.0.0-Setup
 Compression=lzma2
@@ -38,6 +40,7 @@ Source: "..\build\release\ArpeSeqLFOVSTPro_artefacts\Release\VST3\ArpeSeqLFOVST 
 Source: "..\build\release\ArpeSeqLFOVSTPro_artefacts\Release\Standalone\ArpeSeqLFOVST Pro.exe"; DestDir: "{app}"; Components: standalone; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\NOTICE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "Art\icon.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\Presets\*.preset"; DestDir: "{userdocs}\ArpeSeqLFOVST Pro\Presets"; Flags: onlyifdoesntexist uninsneveruninstall
 Source: "Art\button_*.bmp"; Flags: dontcopy
 

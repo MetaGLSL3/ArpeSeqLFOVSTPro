@@ -37,6 +37,7 @@ juce_add_binary_data(ASLAssets NAMESPACE ASLAssets SOURCES ${ASSET_FILES})
 juce_add_plugin(ArpeSeqLFOVSTPro
     PRODUCT_NAME "ArpeSeqLFOVST Pro"
     COMPANY_NAME "MetaGLSL"
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Installer/Art/icon.png"
     COMPANY_COPYRIGHT "Copyright (c) 2026 Patrick JAILLET - MetaGLSL"
     BUNDLE_ID com.metaglsl.ASLvstpro
     PLUGIN_MANUFACTURER_CODE Mgls

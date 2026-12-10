@@ -8,6 +8,7 @@ OUTPUT = pathlib.Path(__file__).resolve().parent.parent / "Installer" / "Art"
 INK = (28, 30, 34)
 AMBER = (255, 179, 71)
 VOICES = [(255, 179, 71), (184, 242, 107), (91, 200, 255), (197, 139, 255)]
+ICON_SIZES = (16, 24, 32, 48, 64, 128, 256)
 BUTTONS = {"back": "Back", "next": "Next", "install": "Install", "finish": "Finish", "cancel": "Cancel"}
 
 
@@ -74,6 +75,13 @@ def small():
     return image
 
 
+def icon():
+    image = surface("metal_dark.png", 512, 512)
+    logo(image, 0, 0, 512)
+    bevel(image)
+    return image
+
+
 def button(label):
     image = surface("metal_header.png", 240, 69)
     bevel(image)
@@ -86,6 +94,8 @@ def main():
     surface("metal_panel.png", 1272, 922).save(OUTPUT / "back.png")
     side().save(OUTPUT / "side.png")
     small().save(OUTPUT / "small.png")
+    icon().save(OUTPUT / "icon.png")
+    icon().save(OUTPUT / "icon.ico", sizes=[(size, size) for size in ICON_SIZES])
     for name, label in BUTTONS.items():
         button(label).save(OUTPUT / f"button_{name}.bmp")
 
