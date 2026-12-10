@@ -39,9 +39,9 @@ StepPosition locateStep(double ppq, const LaneTiming& timing) noexcept
 {
     const auto length = static_cast<double>(std::clamp(timing.length, minimumLaneLength, maximumLaneLength));
     const auto position = swungPosition(ppq / beatsPerStep(timing.subdivisionIndex), timing.swing);
-    const auto positionInCycle = wrap(position, length);
+    const auto positionInCycle = wrap(position + timing.phaseOffset * length, length);
     const auto index = std::floor(positionInCycle);
 
-    return {static_cast<int>(index), positionInCycle - index, wrap(positionInCycle / length + timing.phaseOffset, 1.0)};
+    return {static_cast<int>(index), positionInCycle - index, positionInCycle / length};
 }
 }

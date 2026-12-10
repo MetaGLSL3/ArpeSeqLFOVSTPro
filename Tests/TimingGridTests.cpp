@@ -78,9 +78,12 @@ TEST_CASE("Negative positions stay inside the lane", "[timing]")
     REQUIRE(previousStep.index == length - 1);
 }
 
-TEST_CASE("Phase offset shifts the cycle phase without moving the step", "[timing]")
+TEST_CASE("Phase offset shifts the reading position inside the lane", "[timing]")
 {
     const auto position = ASL::locateStep(3.0 * sixteenthBeats, {sixteenthIndex, 4, 0.50, 0.5});
-    REQUIRE(position.index == 3);
+    REQUIRE(position.index == 1);
     REQUIRE_THAT(position.phase, WithinAbs(0.25, tolerance));
+
+    const auto quarterTurn = ASL::locateStep(0.0, {sixteenthIndex, 16, 0.50, 0.25});
+    REQUIRE(quarterTurn.index == 4);
 }
